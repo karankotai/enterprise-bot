@@ -1,0 +1,21 @@
+{
+  "name": "ipl-notify-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "IPL Team Updates - real-time notification service (API + WebSocket)",
+  "scripts": {
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js",
+    "seed": "node src/scripts/seed.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mongoose": "^8.6.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}

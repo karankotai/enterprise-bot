@@ -1,0 +1,24 @@
+import express from 'express';
+import cors from 'cors';
+import { config } from './config/env.js';
+import { connectDB } from './config/db.js';
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'ipl-notify-server' });
+});
+
+async function start() {
+  await connectDB(config.mongoUri);
+  app.listen(config.port, () => {
+    console.log(`[server] listening on http://localhost:${config.port}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('[server] failed to start', err);
+  process.exit(1);
+});

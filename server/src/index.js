@@ -6,6 +6,7 @@ import authRoutes from './routes/auth.js';
 import teamRoutes from './routes/teams.js';
 import adminRoutes from './routes/admin.js';
 import subscriptionRoutes from './routes/subscriptions.js';
+import { startTeamWatcher } from './services/teamWatcher.js';
 
 const app = express();
 app.use(cors());
@@ -28,6 +29,7 @@ app.use((err, _req, res, _next) => {
 
 async function start() {
   await connectDB(config.mongoUri);
+  startTeamWatcher();
   app.listen(config.port, () => {
     console.log(`[server] listening on http://localhost:${config.port}`);
   });

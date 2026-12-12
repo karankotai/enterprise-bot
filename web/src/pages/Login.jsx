@@ -1,21 +1,28 @@
 import { useState } from 'react';
+import { Loader2, LogIn } from 'lucide-react';
+import { toast } from 'sonner';
 import { api } from '../api.js';
 import AuthShell from './AuthShell.jsx';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function Login({ onAuthed, onSwitch }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
-    setError('');
     setBusy(true);
     try {
-      onAuthed(await api.login(username.trim(), password));
+      const res = await api.login(username.trim(), password);
+      toast.success('Welcome back');
+      onAuthed(res);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setBusy(false);
     }
@@ -23,47 +30,51 @@ export default function Login({ onAuthed, onSwitch }) {
 
   return (
     <AuthShell>
-      <h2>Welcome back</h2>
-      <p className="sub">Log in to catch up on your teams.</p>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl">Welcome back</CardTitle>
+          <CardDescription>Log in to catch up on your teams.</CardDescription>
+        </CardHeader>
 
-      <div className="seg">
-        <button type="button" className="seg-btn on">
-          Log in
-        </button>
-        <button type="button" className="seg-btn" onClick={onSwitch}>
-          Register
-        </button>
-      </div>
+        <CardContent className="space-y-5">
+          <Tabs value="login" onValueChange={(v) => v === 'signup' && onSwitch()}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">Log in</TabsTrigger>
+              <TabsTrigger value="signup">Register</TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-      {error && <div className="error">{error}</div>}
+          <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="u">Username</Label>
+              <Input
+                id="u"
+                value={username}
+                autoComplete="username"
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+            </div>
 
-      <form onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="u">Username</label>
-          <input
-            id="u"
-            value={username}
-            autoComplete="username"
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="p">Password</label>
-          <input
-            id="p"
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="p">Password</Label>
+              <Input
+                id="p"
+                type="password"
+                value={password}
+                autoComplete="current-password"
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
 
-        <button className="btn" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? <Loader2 className="animate-spin" /> : <LogIn />}
+              {busy ? 'Logging in…' : 'Log in'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </AuthShell>
   );
 }

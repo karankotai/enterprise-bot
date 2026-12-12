@@ -1,6 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Activity, Compass, LogOut, Radio, Trophy } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
+import { toast } from 'sonner';
+
 import { api, getToken } from '../api.js';
 import { useRealtime } from '../realtime.js';
+import { cn } from '@/lib/utils';
+
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const FIELD_LABELS = {
   name: 'Name',
@@ -68,11 +97,11 @@ function overRuns(balls) {
 }
 
 function ballClass(label) {
-  if (label === 'W') return 'wicket';
-  if (label === '4') return 'four';
-  if (label === '6') return 'six';
-  if (label === 'wd') return 'wd';
-  return '';
+  if (label === 'W') return 'bg-destructive text-white';
+  if (label === '4') return 'bg-primary text-primary-foreground';
+  if (label === '6') return 'bg-success text-white';
+  if (label === 'wd') return 'bg-muted text-muted-foreground';
+  return 'bg-secondary text-secondary-foreground';
 }
 
 function capitalize(text) {
@@ -141,8 +170,9 @@ export default function Dashboard({ user, onLogout }) {
     try {
       const { subscription } = await api.subscribe(teamId, fields);
       setSubs((prev) => [...prev.filter((s) => s.team._id !== teamId), subscription]);
+      toast.success('Followed team');
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -150,8 +180,9 @@ export default function Dashboard({ user, onLogout }) {
     try {
       await api.unsubscribe(teamId);
       setSubs((prev) => prev.filter((s) => s.team._id !== teamId));
+      toast.success('Unfollowed team');
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -170,39 +201,56 @@ export default function Dashboard({ user, onLogout }) {
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
   const name = capitalize(user.username);
 
   return (
-    <>
-      <header className="topbar">
-        <div className="brand">
-          <span>
-            <strong>IPL</strong> Live
-          </span>
-          <span className="live-badge">Stream live</span>
-        </div>
-        <div className="who">
-          <span className="avatar">{name[0]}</span>
-          <span className="who-name">{name}</span>
-          <button className="btn-ghost" onClick={onLogout}>
-            Log out
-          </button>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="text-base font-semibold tracking-tight">
+              <span className="text-primary">IPL</span> Live
+            </span>
+            <Badge variant="secondary" className="gap-1.5 text-[10px] tracking-wide uppercase">
+              <Radio className="size-3 text-success" />
+              Stream live
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Avatar className="size-8">
+              <AvatarFallback className="bg-primary font-medium text-primary-foreground">
+                {name[0]}
+              </AvatarFallback>
+            </Avatar>
+            <span className="hidden text-sm font-medium sm:inline">{name}</span>
+            <Button variant="ghost" size="sm" onClick={onLogout}>
+              <LogOut />
+              Log out
+            </Button>
+          </div>
         </div>
       </header>
 
-      {error && <div className="banner">{error}</div>}
+      {error && (
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            {error}
+          </div>
+        </div>
+      )}
 
-      <div className="shell">
-        <main>
-          <div className="greeting">
-            <h1>
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <main className="space-y-6">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
               {greeting()}, {name}
             </h1>
-            <p>
+            <p className="text-sm text-muted-foreground">
               Following {subs.length} {subs.length === 1 ? 'team' : 'teams'} ·{' '}
               {unreadCount > 0 ? `${unreadCount} unread` : 'all caught up'}
             </p>
@@ -210,22 +258,25 @@ export default function Dashboard({ user, onLogout }) {
 
           <Scorecard match={match} />
 
-          <section className="block">
-            <div className="block-head">
-              <h2>My teams</h2>
-              <span className="muted">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                <Trophy className="size-3.5" />
+                My teams
+              </h2>
+              <span className="text-xs text-muted-foreground">
                 {subs.length} of {teams.length} subscribed
               </span>
             </div>
 
             {subs.length === 0 ? (
-              <div className="panel">
-                <div className="empty">
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
                   You&apos;re not following any team yet. Pick one below.
-                </div>
-              </div>
+                </CardContent>
+              </Card>
             ) : (
-              <div className="team-grid">
+              <div className="grid gap-4 md:grid-cols-2">
                 {subs.map((sub) => (
                   <FollowCard
                     key={sub.team._id}
@@ -242,20 +293,21 @@ export default function Dashboard({ user, onLogout }) {
             )}
           </section>
 
-          <section className="block charts">
+          <section className="grid gap-4 lg:grid-cols-2">
             <TitlesChart teams={teams} followedIds={followedIds} />
             <SeasonRecord subs={subs} />
           </section>
 
-          <section className="block">
-            <div className="block-head">
-              <h2>Discover teams</h2>
-            </div>
+          <section className="space-y-3">
+            <h2 className="inline-flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+              <Compass className="size-3.5" />
+              Discover teams
+            </h2>
             <Discover teams={teams} followedIds={followedIds} onFollow={follow} />
           </section>
         </main>
 
-        <aside>
+        <aside className="lg:sticky lg:top-20 lg:h-fit">
           <Notifications
             items={notifications}
             unreadCount={unreadCount}
@@ -263,16 +315,18 @@ export default function Dashboard({ user, onLogout }) {
           />
         </aside>
       </div>
-    </>
+    </div>
   );
 }
 
 function Scorecard({ match }) {
   if (!match) {
     return (
-      <div className="panel score-empty">
-        <div className="empty">No match in progress.</div>
-      </div>
+      <Card>
+        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          No match in progress.
+        </CardContent>
+      </Card>
     );
   }
 
@@ -286,110 +340,116 @@ function Scorecard({ match }) {
     : '0.0';
 
   return (
-    <>
-      <div className="score">
-        <div className="score-head">
-          <div className="score-meta">
+    <Card className="gap-0 overflow-hidden p-0">
+      <div className="space-y-4 bg-navy p-5 text-white">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
             {live && (
-              <span className="live-pill">
-                <i />
+              <Badge className="gap-1.5 bg-destructive text-white">
+                <span className="size-1.5 animate-pulse rounded-full bg-white" />
                 LIVE
-              </span>
+              </Badge>
             )}
-            <span className="score-fixture">
+            <span className="text-sm text-white/70">
               {match.battingTeam.name} v {match.bowlingTeam.name}
             </span>
           </div>
           {live && (
-            <span className="feed">
-              <i />
+            <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
+              <Activity className="size-3.5" />
               Feed live
             </span>
           )}
         </div>
 
-        <div className="score-body">
-          <div className="score-runs">
-            <span className="score-team">{match.battingTeam.short}</span>
-            <span className="score-figure">
+        <div className="flex items-end justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <span className="text-3xl font-semibold tracking-tight">
+              {match.battingTeam.short}
+            </span>
+            <span className="text-3xl font-semibold tabular-nums">
               {match.runs}/{match.wickets}
             </span>
           </div>
-          <div className="score-stats">
-            <div className="stat">
-              <span className="stat-l">OVERS</span>
-              <span className="stat-v">
-                {match.overs} <small>/ {match.totalOvers}</small>
-              </span>
+          <div className="flex gap-6 text-right">
+            <div>
+              <div className="text-[10px] tracking-wide text-white/50 uppercase">Overs</div>
+              <div className="text-lg font-semibold tabular-nums">
+                {match.overs} <span className="text-xs text-white/50">/ {match.totalOvers}</span>
+              </div>
             </div>
-            <div className="stat">
-              <span className="stat-l">RUN RATE</span>
-              <span className="stat-v">{runRate}</span>
+            <div>
+              <div className="text-[10px] tracking-wide text-white/50 uppercase">Run rate</div>
+              <div className="text-lg font-semibold tabular-nums">{runRate}</div>
             </div>
           </div>
         </div>
 
-        <div className="progress">
-          <i style={{ width: `${progress}%` }} />
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
       </div>
 
-      <div className="score-detail">
-        <table className="ttable">
-          <thead>
-            <tr>
-              <th>BATTER</th>
-              <th>R</th>
-              <th>B</th>
-              <th>SR</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="space-y-4 p-5">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="px-0">BATTER</TableHead>
+              <TableHead className="px-0 text-right">R</TableHead>
+              <TableHead className="px-0 text-right">B</TableHead>
+              <TableHead className="px-0 text-right">SR</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {match.batters.map((b, i) => (
-              <tr key={i} className={b.onStrike ? 'strike' : ''}>
-                <td>
+              <TableRow key={i} className="hover:bg-transparent">
+                <TableCell className="px-0 font-medium">
                   {b.name}
-                  {b.onStrike && <span className="star"> *</span>}
-                </td>
-                <td>{b.runs}</td>
-                <td>{b.balls}</td>
-                <td>{strikeRate(b)}</td>
-              </tr>
+                  {b.onStrike && <span className="text-primary"> *</span>}
+                </TableCell>
+                <TableCell className="px-0 text-right tabular-nums">{b.runs}</TableCell>
+                <TableCell className="px-0 text-right tabular-nums">{b.balls}</TableCell>
+                <TableCell className="px-0 text-right tabular-nums">{strikeRate(b)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-          <thead>
-            <tr>
-              <th>BOWLER</th>
-              <th>O</th>
-              <th>R-W</th>
-              <th>ECON</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{match.bowler.name}</td>
-              <td>{match.bowler.overs}</td>
-              <td>
+          </TableBody>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="px-0">BOWLER</TableHead>
+              <TableHead className="px-0 text-right">O</TableHead>
+              <TableHead className="px-0 text-right">R-W</TableHead>
+              <TableHead className="px-0 text-right">ECON</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow className="hover:bg-transparent">
+              <TableCell className="px-0 font-medium">{match.bowler.name}</TableCell>
+              <TableCell className="px-0 text-right tabular-nums">{match.bowler.overs}</TableCell>
+              <TableCell className="px-0 text-right tabular-nums">
                 {match.bowler.runs}-{match.bowler.wickets}
-              </td>
-              <td>{econ}</td>
-            </tr>
-          </tbody>
-        </table>
+              </TableCell>
+              <TableCell className="px-0 text-right tabular-nums">{econ}</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
 
-        <div className="over-box">
-          <div className="over-head">
-            <span>THIS OVER · {thisOver}</span>
-            <b>{thisOver} runs</b>
+        <div className="rounded-lg border bg-muted/40 p-3">
+          <div className="mb-2 flex items-center justify-between text-[10px] tracking-wide text-muted-foreground uppercase">
+            <span>This over · {thisOver}</span>
+            <b className="text-foreground">{thisOver} runs</b>
           </div>
-          <div className="balls">
+          <div className="flex flex-wrap gap-1.5">
             {match.currentOver.length === 0 ? (
-              <span className="muted" style={{ fontSize: 12 }}>
-                New over…
-              </span>
+              <span className="text-xs text-muted-foreground">New over…</span>
             ) : (
               match.currentOver.map((b, i) => (
-                <span key={i} className={`ball ${ballClass(b)}`}>
+                <span
+                  key={i}
+                  className={cn(
+                    'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+                    ballClass(b)
+                  )}
+                >
                   {b === '•' ? '' : b}
                 </span>
               ))
@@ -397,7 +457,27 @@ function Scorecard({ match }) {
           </div>
         </div>
       </div>
-    </>
+    </Card>
+  );
+}
+
+function StatBox({ label, value }) {
+  return (
+    <div className="rounded-lg border bg-muted/30 px-2 py-2 text-center">
+      <div className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+        {label}
+      </div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+function Fact({ label, value }) {
+  return (
+    <li className="flex items-center justify-between gap-4 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="truncate font-medium">{value}</span>
+    </li>
   );
 }
 
@@ -406,133 +486,168 @@ function FollowCard({ sub, notificationCount, onToggleField, onUnfollow, onEvery
   const all = sub.fields.length === 0;
 
   return (
-    <article className="team-card">
-      <div className="tc-top">
-        <span className="crest">{t.short}</span>
-        <div className="tc-id">
-          <div className="tc-name">{t.name}</div>
-          <div className="tc-sub">
-            {all ? 'All updates' : `${sub.fields.length} fields`} ·{' '}
-            {notificationCount} notification{notificationCount === 1 ? '' : 's'}
+    <Card className="gap-4">
+      <CardHeader>
+        <div className="flex items-center gap-3">
+          <Avatar className="size-10">
+            <AvatarFallback className="bg-secondary font-semibold">{t.short}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <CardTitle className="truncate text-base">{t.name}</CardTitle>
+            <CardDescription>
+              {all ? 'All updates' : `${sub.fields.length} fields`} · {notificationCount}{' '}
+              notification{notificationCount === 1 ? '' : 's'}
+            </CardDescription>
           </div>
         </div>
-        <button className="link muted" onClick={() => onUnfollow(t._id)}>
-          Unfollow
-        </button>
-      </div>
-
-      <div className="stat-triple">
-        <div className="stat-box">
-          <span className="stat-l">TITLES</span>
-          <span className="stat-v">{t.titles}</span>
-        </div>
-        <div className="stat-box">
-          <span className="stat-l">RECORD</span>
-          <span className="stat-v">
-            {t.wins}-{t.losses}
-          </span>
-        </div>
-        <div className="stat-box">
-          <span className="stat-l">POINTS</span>
-          <span className="stat-v">{t.points}</span>
-        </div>
-      </div>
-
-      <ul className="facts">
-        <li>
-          <span>Captain</span>
-          <b>{t.captain}</b>
-        </li>
-        <li>
-          <span>Head coach</span>
-          <b>{t.headCoach}</b>
-        </li>
-        <li>
-          <span>Home ground</span>
-          <b>{t.homeGround}</b>
-        </li>
-      </ul>
-
-      <div className="notify-label">Notify me about</div>
-      <div className="chips">
-        <button className={`chip${all ? ' on' : ''}`} onClick={onEverything}>
-          Everything
-        </button>
-        {NOTIFY_FIELDS.map((f) => (
-          <button
-            key={f}
-            className={`chip${sub.fields.includes(f) ? ' on' : ''}`}
-            onClick={() => onToggleField(t._id, f)}
+        <CardAction>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => onUnfollow(t._id)}
           >
-            {FIELD_LABELS[f]}
-          </button>
-        ))}
-      </div>
-    </article>
+            Unfollow
+          </Button>
+        </CardAction>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-3 gap-2">
+          <StatBox label="Titles" value={t.titles} />
+          <StatBox label="Record" value={`${t.wins}-${t.losses}`} />
+          <StatBox label="Points" value={t.points} />
+        </div>
+
+        <ul className="space-y-1.5">
+          <Fact label="Captain" value={t.captain} />
+          <Fact label="Head coach" value={t.headCoach} />
+          <Fact label="Home ground" value={t.homeGround} />
+        </ul>
+
+        <Separator />
+
+        <div className="space-y-2">
+          <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Notify me about
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="xs"
+              variant={all ? 'default' : 'outline'}
+              className="rounded-full"
+              onClick={onEverything}
+            >
+              Everything
+            </Button>
+            {NOTIFY_FIELDS.map((f) => (
+              <Button
+                key={f}
+                size="xs"
+                variant={sub.fields.includes(f) ? 'default' : 'outline'}
+                className="rounded-full"
+                onClick={() => onToggleField(t._id, f)}
+              >
+                {FIELD_LABELS[f]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function TitlesChart({ teams, followedIds }) {
-  const sorted = [...teams].sort((a, b) => b.titles - a.titles);
-  const max = Math.max(1, ...sorted.map((t) => t.titles));
+  const data = [...teams]
+    .sort((a, b) => b.titles - a.titles)
+    .map((t) => ({ short: t.short, titles: t.titles, following: followedIds.has(t._id) }));
 
   return (
-    <article className="panel">
-      <div className="panel-head">
-        <h2>IPL titles</h2>
-        <div className="legend">
-          <span className="lg following">Following</span>
-          <span className="lg">Other</span>
-        </div>
-      </div>
-      <div className="bars">
-        {sorted.map((t) => (
-          <div className="bar-col" key={t._id}>
-            <span className="bar-val">{t.titles}</span>
-            <div
-              className={`bar${followedIds.has(t._id) ? ' on' : ''}`}
-              style={{ height: `${(t.titles / max) * 120}px` }}
-            />
-            <span className="bar-lab">{t.short}</span>
-          </div>
-        ))}
-      </div>
-    </article>
+    <Card>
+      <CardHeader>
+        <CardTitle>IPL titles</CardTitle>
+        <CardAction className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <i className="size-2 rounded-full bg-primary" /> Following
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <i className="size-2 rounded-full bg-border" /> Other
+          </span>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <ChartContainer
+          config={{ titles: { label: 'Titles', color: 'var(--primary)' } }}
+          className="h-[220px] w-full"
+        >
+          <BarChart data={data} margin={{ top: 8 }}>
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis dataKey="short" tickLine={false} axisLine={false} tickMargin={8} />
+            <YAxis hide />
+            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+            <Bar dataKey="titles" radius={6}>
+              {data.map((d) => (
+                <Cell key={d.short} fill={d.following ? 'var(--primary)' : 'var(--border)'} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
   );
 }
 
 function SeasonRecord({ subs }) {
-  return (
-    <article className="panel">
-      <div className="panel-head">
-        <h2>Season record</h2>
-        <div className="legend">
-          <span className="lg won">Won</span>
-          <span className="lg">Lost</span>
-        </div>
-      </div>
+  const data = subs.map((s) => ({
+    short: s.team.short,
+    wins: s.team.wins,
+    losses: s.team.losses,
+  }));
 
-      {subs.length === 0 ? (
-        <div className="empty">Follow a team to see its season record.</div>
-      ) : (
-        subs.map((sub) => {
-          const t = sub.team;
-          const total = Math.max(1, t.wins + t.losses);
-          return (
-            <div className="rec-row" key={t._id}>
-              <span className="rec-name">{t.short}</span>
-              <div className="rec-bars">
-                <div className="rec-win" style={{ width: `${(t.wins / total) * 100}%` }} />
-                <div className="rec-loss" style={{ width: `${(t.losses / total) * 100}%` }} />
-              </div>
-              <span className="rec-txt">
-                {t.wins}W {t.losses}L · <b>{t.points} pts</b>
-              </span>
-            </div>
-          );
-        })
-      )}
-    </article>
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Season record</CardTitle>
+        <CardAction className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <i className="size-2 rounded-full bg-success" /> Won
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <i className="size-2 rounded-full bg-border" /> Lost
+          </span>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {subs.length === 0 ? (
+          <div className="py-14 text-center text-sm text-muted-foreground">
+            Follow a team to see its season record.
+          </div>
+        ) : (
+          <ChartContainer
+            config={{
+              wins: { label: 'Won', color: 'var(--success)' },
+              losses: { label: 'Lost', color: 'var(--border)' },
+            }}
+            className="h-[220px] w-full"
+          >
+            <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12 }}>
+              <XAxis type="number" hide />
+              <YAxis
+                type="category"
+                dataKey="short"
+                tickLine={false}
+                axisLine={false}
+                width={44}
+              />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Bar dataKey="wins" stackId="a" fill="var(--color-wins)" radius={[4, 0, 0, 4]} barSize={14} />
+              <Bar dataKey="losses" stackId="a" fill="var(--color-losses)" radius={[0, 4, 4, 0]} barSize={14} />
+            </BarChart>
+          </ChartContainer>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -541,91 +656,120 @@ function Discover({ teams, followedIds, onFollow }) {
 
   if (rest.length === 0) {
     return (
-      <div className="panel">
-        <div className="empty">You already follow every team.</div>
-      </div>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          You already follow every team.
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="discover-grid">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rest.map((t) => (
-        <article className="dcard" key={t._id}>
-          <span className="crest sm">{t.short}</span>
-          <div className="dcard-body">
-            <div className="dcard-name">{t.name}</div>
-            <div className="dcard-sub">
+        <Card key={t._id} className="flex-row items-center gap-3 p-4">
+          <Avatar className="size-9">
+            <AvatarFallback className="bg-secondary text-xs font-semibold">
+              {t.short}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{t.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
               {t.titles} {t.titles === 1 ? 'title' : 'titles'} · {t.captain}
             </div>
           </div>
-          <button className="btn-follow" onClick={() => onFollow(t._id)}>
+          <Button size="sm" onClick={() => onFollow(t._id)}>
             Follow
-          </button>
-        </article>
+          </Button>
+        </Card>
       ))}
     </div>
   );
 }
 
 function Notifications({ items, unreadCount, onMarkAll }) {
-  const [tab, setTab] = useState('all');
-  const shown = tab === 'unread' ? items.filter((n) => !n.read) : items;
+  const unread = items.filter((n) => !n.read);
+
+  const renderList = (shown) =>
+    shown.length === 0 ? (
+      <div className="py-12 text-center text-sm text-muted-foreground">Nothing here yet.</div>
+    ) : (
+      <ul className="divide-y">
+        {shown.map((n) => (
+          <li key={n._id} className={cn('flex gap-3 px-4 py-3', !n.read && 'bg-accent/40')}>
+            <Avatar className="size-8">
+              <AvatarFallback className="bg-secondary text-[10px] font-semibold">
+                {n.teamShort || '—'}
+              </AvatarFallback>
+            </Avatar>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-sm font-medium">{noticeTitle(n)}</span>
+                {!n.read && <span className="mt-1 size-1.5 shrink-0 rounded-full bg-primary" />}
+              </div>
+
+              {n.changes?.length === 1 && (
+                <div className="text-sm font-semibold">{String(n.changes[0].value)}</div>
+              )}
+
+              {n.changes?.length > 1 && (
+                <Table>
+                  <TableBody>
+                    {n.changes.map((c) => (
+                      <TableRow key={c.field} className="border-0 hover:bg-transparent">
+                        <TableCell className="px-0 py-0.5 text-xs text-muted-foreground">
+                          {FIELD_LABELS[c.field] || c.field}
+                        </TableCell>
+                        <TableCell className="px-0 py-0.5 text-right text-xs font-semibold">
+                          {String(c.value)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+
+              <div className="text-xs text-muted-foreground">
+                {n.teamName} · {timeAgo(n.createdAt)}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
 
   return (
-    <article className="panel">
-      <div className="panel-head">
-        <h2>Notifications</h2>
-        <button className="link" onClick={onMarkAll}>
+    <Card className="gap-0 overflow-hidden py-0">
+      <CardHeader className="flex flex-row items-center justify-between border-b py-4">
+        <CardTitle className="text-base">Notifications</CardTitle>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={onMarkAll}>
           Mark all read
-        </button>
-      </div>
+        </Button>
+      </CardHeader>
 
-      <div className="tabs">
-        <button
-          className={`tab${tab === 'all' ? ' on' : ''}`}
-          onClick={() => setTab('all')}
-        >
-          All <span className="tab-n">{items.length}</span>
-        </button>
-        <button
-          className={`tab${tab === 'unread' ? ' on' : ''}`}
-          onClick={() => setTab('unread')}
-        >
-          Unread <span className="tab-n">{unreadCount}</span>
-        </button>
-      </div>
-
-      {shown.length === 0 ? (
-        <div className="empty">Nothing here yet.</div>
-      ) : (
-        <div className="notice-list">
-          {shown.map((n) => (
-            <div key={n._id} className={`notice${n.read ? '' : ' unread'}`}>
-              <span className="crest sm">{n.teamShort || '—'}</span>
-              <div className="notice-body">
-                <div className="notice-title">{noticeTitle(n)}</div>
-                {n.changes?.length === 1 && (
-                  <div className="notice-val">{String(n.changes[0].value)}</div>
-                )}
-                {n.changes?.length > 1 && (
-                  <div className="notice-table">
-                    {n.changes.map((c, i) => (
-                      <div className="r" key={i}>
-                        <span>{FIELD_LABELS[c.field] || c.field}</span>
-                        <b>{String(c.value)}</b>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="notice-foot">
-                  {n.teamName} · {timeAgo(n.createdAt)}
-                </div>
-              </div>
-              {!n.read && <span className="unread-dot" />}
-            </div>
-          ))}
+      <Tabs defaultValue="all" className="gap-0">
+        <div className="border-b px-4 py-2">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="all">
+              All <span className="ml-1 text-xs text-muted-foreground">{items.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="unread">
+              Unread <span className="ml-1 text-xs text-muted-foreground">{unreadCount}</span>
+            </TabsTrigger>
+          </TabsList>
         </div>
-      )}
-    </article>
+
+        <ScrollArea className="h-[60vh] lg:h-[calc(100vh-13rem)]">
+          <TabsContent value="all" className="mt-0">
+            {renderList(items)}
+          </TabsContent>
+          <TabsContent value="unread" className="mt-0">
+            {renderList(unread)}
+          </TabsContent>
+        </ScrollArea>
+      </Tabs>
+    </Card>
   );
 }

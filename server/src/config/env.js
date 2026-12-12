@@ -11,4 +11,5 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
+  simIntervalMs: Number(process.env.SIM_INTERVAL_MS) || 2000,
 };

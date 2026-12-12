@@ -52,6 +52,24 @@ export function onlineCount() {
   return clients.size;
 }
 
+/**
+ * Sends a JSON payload to every open socket (any user). Used for public
+ * streams like the live match scorecard.
+ */
+export function broadcast(payload) {
+  const data = JSON.stringify(payload);
+  let delivered = 0;
+  for (const sockets of clients.values()) {
+    for (const socket of sockets) {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(data);
+        delivered += 1;
+      }
+    }
+  }
+  return delivered;
+}
+
 /** Attaches a JWT-authenticated WebSocket server to the given HTTP server. */
 export function initRealtime(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });

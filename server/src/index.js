@@ -8,7 +8,10 @@ import teamRoutes from './routes/teams.js';
 import adminRoutes from './routes/admin.js';
 import subscriptionRoutes from './routes/subscriptions.js';
 import notificationRoutes from './routes/notifications.js';
+import matchRoutes from './routes/matches.js';
 import { startTeamWatcher } from './services/teamWatcher.js';
+import { startMatchWatcher } from './services/matchWatcher.js';
+import { bootstrapMatches } from './services/scoreSimulator.js';
 import { initRealtime } from './realtime/socket.js';
 
 const app = express();
@@ -24,6 +27,7 @@ app.use('/api/teams', teamRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/matches', matchRoutes);
 
 // Central error handler — turns thrown errors into JSON instead of HTML stacks.
 app.use((err, _req, res, _next) => {
@@ -34,6 +38,8 @@ app.use((err, _req, res, _next) => {
 async function start() {
   await connectDB(config.mongoUri);
   startTeamWatcher();
+  startMatchWatcher();
+  await bootstrapMatches({ intervalMs: config.simIntervalMs });
 
   const server = http.createServer(app);
   initRealtime(server);

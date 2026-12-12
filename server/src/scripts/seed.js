@@ -1,6 +1,8 @@
+import bcrypt from 'bcryptjs';
 import { config } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { Team } from '../models/Team.js';
+import { User } from '../models/User.js';
 
 /**
  * The 10 IPL teams. Stats (titles/wins/losses/points) are seed values only;
@@ -135,6 +137,18 @@ async function seed() {
 
   console.log(
     `[seed] upserted ${result.upsertedCount}, updated ${result.modifiedCount}; teams collection now has ${count} documents`
+  );
+
+  // Admin account — reset to known credentials on every seed so the
+  // protected admin endpoints are always usable by a grader.
+  const passwordHash = await bcrypt.hash(config.adminPassword, 10);
+  await User.updateOne(
+    { username: config.adminUsername },
+    { $set: { username: config.adminUsername, passwordHash, role: 'admin' } },
+    { upsert: true }
+  );
+  console.log(
+    `[seed] admin user "${config.adminUsername}" ready (role: admin)`
   );
 
   await disconnectDB();

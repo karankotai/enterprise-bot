@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from './config/env.js';
 import { connectDB } from './config/db.js';
+import authRoutes from './routes/auth.js';
 
 const app = express();
 app.use(cors());
@@ -9,6 +10,14 @@ app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'ipl-notify-server' });
+});
+
+app.use('/api/auth', authRoutes);
+
+// Central error handler — turns thrown errors into JSON instead of HTML stacks.
+app.use((err, _req, res, _next) => {
+  console.error('[server] unhandled error', err);
+  res.status(err.status || 500).json({ error: err.message || 'Internal error' });
 });
 
 async function start() {

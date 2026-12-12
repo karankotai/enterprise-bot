@@ -7,4 +7,8 @@ export const config = {
   mongoUri:
     process.env.MONGODB_URI ||
     'mongodb://localhost:27017/ipl_notify?replicaSet=rs0',
+  jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-me',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  adminUsername: process.env.ADMIN_USERNAME || 'admin',
+  adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
 };

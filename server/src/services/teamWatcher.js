@@ -1,6 +1,7 @@
 import { Team, TEAM_FIELDS } from '../models/Team.js';
 import { Subscription } from '../models/Subscription.js';
 import { Notification } from '../models/Notification.js';
+import { pushToUser } from '../realtime/socket.js';
 
 /**
  * Turns a raw change-stream event on `teams` into the list of changed fields.
@@ -95,6 +96,16 @@ export async function processTeamChange(event) {
   if (notifications.length === 0) return [];
 
   const inserted = await Notification.insertMany(notifications);
+
+  // Every notification is persisted, then pushed live to any subscriber who
+  // currently has a socket open. Offline users get it on next connect (replay).
+  for (const notification of inserted) {
+    pushToUser(notification.userId, {
+      type: 'notification',
+      notification: notification.toObject(),
+    });
+  }
+
   console.log(
     `[watcher] ${label} changed [${changes.map((c) => c.field).join(', ')}] -> ${inserted.length} notification(s)`
   );

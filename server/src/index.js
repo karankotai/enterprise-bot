@@ -1,3 +1,4 @@
+import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config/env.js';
@@ -6,7 +7,9 @@ import authRoutes from './routes/auth.js';
 import teamRoutes from './routes/teams.js';
 import adminRoutes from './routes/admin.js';
 import subscriptionRoutes from './routes/subscriptions.js';
+import notificationRoutes from './routes/notifications.js';
 import { startTeamWatcher } from './services/teamWatcher.js';
+import { initRealtime } from './realtime/socket.js';
 
 const app = express();
 app.use(cors());
@@ -20,6 +23,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Central error handler — turns thrown errors into JSON instead of HTML stacks.
 app.use((err, _req, res, _next) => {
@@ -30,7 +34,11 @@ app.use((err, _req, res, _next) => {
 async function start() {
   await connectDB(config.mongoUri);
   startTeamWatcher();
-  app.listen(config.port, () => {
+
+  const server = http.createServer(app);
+  initRealtime(server);
+
+  server.listen(config.port, () => {
     console.log(`[server] listening on http://localhost:${config.port}`);
   });
 }

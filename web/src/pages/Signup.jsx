@@ -1,20 +1,16 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import AuthShell from './AuthShell.jsx';
 
 export default function Signup({ onAuthed, onSwitch }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (password !== confirm) {
-      setError('Passwords do not match');
-      return;
-    }
     setBusy(true);
     try {
       onAuthed(await api.register(username.trim(), password));
@@ -26,16 +22,22 @@ export default function Signup({ onAuthed, onSwitch }) {
   };
 
   return (
-    <div className="auth-wrap">
-      <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo">
-          <span className="dot" />
-          <h1>Create your account</h1>
-        </div>
-        <p className="sub">Subscribe to teams and get notified the moment they change.</p>
+    <AuthShell>
+      <h2>Create your account</h2>
+      <p className="sub">Pick a username to start following teams.</p>
 
-        {error && <div className="error">{error}</div>}
+      <div className="seg">
+        <button type="button" className="seg-btn" onClick={onSwitch}>
+          Log in
+        </button>
+        <button type="button" className="seg-btn on">
+          Register
+        </button>
+      </div>
 
+      {error && <div className="error">{error}</div>}
+
+      <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="u">Username</label>
           <input
@@ -43,7 +45,6 @@ export default function Signup({ onAuthed, onSwitch }) {
             value={username}
             autoComplete="username"
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="pick a username"
             required
           />
         </div>
@@ -55,20 +56,6 @@ export default function Signup({ onAuthed, onSwitch }) {
             value={password}
             autoComplete="new-password"
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="at least 6 characters"
-            minLength={6}
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="c">Confirm password</label>
-          <input
-            id="c"
-            type="password"
-            value={confirm}
-            autoComplete="new-password"
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="repeat password"
             minLength={6}
             required
           />
@@ -77,14 +64,7 @@ export default function Signup({ onAuthed, onSwitch }) {
         <button className="btn" disabled={busy}>
           {busy ? 'Creating account…' : 'Create account'}
         </button>
-
-        <div className="switch">
-          Already have an account?{' '}
-          <button type="button" onClick={onSwitch}>
-            Log in
-          </button>
-        </div>
       </form>
-    </div>
+    </AuthShell>
   );
 }

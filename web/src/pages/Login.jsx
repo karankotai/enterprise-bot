@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import AuthShell from './AuthShell.jsx';
 
 export default function Login({ onAuthed, onSwitch }) {
   const [username, setUsername] = useState('');
@@ -21,16 +22,22 @@ export default function Login({ onAuthed, onSwitch }) {
   };
 
   return (
-    <div className="auth-wrap">
-      <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo">
-          <span className="dot" />
-          <h1>IPL Team Updates</h1>
-        </div>
-        <p className="sub">Log in to follow your teams and get live updates.</p>
+    <AuthShell>
+      <h2>Welcome back</h2>
+      <p className="sub">Log in to catch up on your teams.</p>
 
-        {error && <div className="error">{error}</div>}
+      <div className="seg">
+        <button type="button" className="seg-btn on">
+          Log in
+        </button>
+        <button type="button" className="seg-btn" onClick={onSwitch}>
+          Register
+        </button>
+      </div>
 
+      {error && <div className="error">{error}</div>}
+
+      <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="u">Username</label>
           <input
@@ -38,7 +45,6 @@ export default function Login({ onAuthed, onSwitch }) {
             value={username}
             autoComplete="username"
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. rohit_fan"
             required
           />
         </div>
@@ -50,7 +56,6 @@ export default function Login({ onAuthed, onSwitch }) {
             value={password}
             autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
             required
           />
         </div>
@@ -58,14 +63,7 @@ export default function Login({ onAuthed, onSwitch }) {
         <button className="btn" disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>
-
-        <div className="switch">
-          Don&apos;t have an account?{' '}
-          <button type="button" onClick={onSwitch}>
-            Sign up
-          </button>
-        </div>
       </form>
-    </div>
+    </AuthShell>
   );
 }

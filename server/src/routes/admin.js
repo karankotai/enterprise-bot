@@ -1,23 +1,9 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Team } from '../models/Team.js';
+import { Team, TEAM_FIELDS, TEAM_NUMERIC_FIELDS } from '../models/Team.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
-
-/** Fields an admin is allowed to mutate on a team document. */
-const EDITABLE_FIELDS = [
-  'name',
-  'short',
-  'captain',
-  'headCoach',
-  'homeGround',
-  'titles',
-  'wins',
-  'losses',
-  'points',
-];
-const NUMERIC_FIELDS = new Set(['titles', 'wins', 'losses', 'points']);
 
 router.patch('/teams/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
@@ -29,11 +15,11 @@ router.patch('/teams/:id', requireAuth, requireAdmin, async (req, res, next) => 
     const input = req.body || {};
     const updates = {};
 
-    for (const field of EDITABLE_FIELDS) {
+    for (const field of TEAM_FIELDS) {
       if (!(field in input)) continue;
       const value = input[field];
 
-      if (NUMERIC_FIELDS.has(field)) {
+      if (TEAM_NUMERIC_FIELDS.has(field)) {
         const num = Number(value);
         if (!Number.isFinite(num) || num < 0) {
           return res
@@ -54,7 +40,7 @@ router.patch('/teams/:id', requireAuth, requireAdmin, async (req, res, next) => 
     if (Object.keys(updates).length === 0) {
       return res
         .status(400)
-        .json({ error: 'provide at least one updatable field', editableFields: EDITABLE_FIELDS });
+        .json({ error: 'provide at least one updatable field', editableFields: TEAM_FIELDS });
     }
 
     // A single $set containing N fields issues ONE underlying write, which the

@@ -16,3 +16,26 @@ const teamSchema = new mongoose.Schema(
 );
 
 export const Team = mongoose.model('Team', teamSchema);
+
+/**
+ * Fields that can change on a team document. Shared by the admin update route
+ * (what may be written) and subscriptions (what a user may follow).
+ */
+export const TEAM_FIELDS = [
+  'name',
+  'short',
+  'captain',
+  'headCoach',
+  'homeGround',
+  'titles',
+  'wins',
+  'losses',
+  'points',
+];
+
+export const TEAM_NUMERIC_FIELDS = new Set([
+  'titles',
+  'wins',
+  'losses',
+  'points',
+]);

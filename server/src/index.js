@@ -5,6 +5,7 @@ import { connectDB } from './config/db.js';
 import authRoutes from './routes/auth.js';
 import teamRoutes from './routes/teams.js';
 import adminRoutes from './routes/admin.js';
+import subscriptionRoutes from './routes/subscriptions.js';
 
 const app = express();
 app.use(cors());
@@ -17,6 +18,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/subscriptions', subscriptionRoutes);
 
 // Central error handler — turns thrown errors into JSON instead of HTML stacks.
 app.use((err, _req, res, _next) => {

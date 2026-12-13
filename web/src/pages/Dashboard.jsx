@@ -123,6 +123,11 @@ function noticeTitle(n) {
   return `${count} fields updated`;
 }
 
+/** Team logo lockup served from /public/logos, keyed by the team's short code. */
+function logoUrl(short) {
+  return `/logos/${String(short).toLowerCase()}.png`;
+}
+
 export default function Dashboard({ user, onLogout }) {
   const [teams, setTeams] = useState([]);
   const [subs, setSubs] = useState([]);
@@ -160,7 +165,11 @@ export default function Dashboard({ user, onLogout }) {
       const incoming = [...msg.notifications].reverse();
       setNotifications((prev) => mergeNotifications([...incoming, ...prev]));
     } else if (msg.type === 'score') {
-      setMatch((prev) => (!prev || prev.id === msg.match.id ? msg.match : prev));
+      // Follow the match on screen, and jump to a new one once it goes live.
+      setMatch((prev) => {
+        if (!prev || msg.match.id === prev.id) return msg.match;
+        return msg.match.status === 'live' && prev.status !== 'live' ? msg.match : prev;
+      });
     }
   });
 
@@ -450,7 +459,7 @@ function Scorecard({ match }) {
                     ballClass(b)
                   )}
                 >
-                  {b === '•' ? '' : b}
+                  {b === '•' ? '-' : b}
                 </span>
               ))
             )}
@@ -481,6 +490,26 @@ function Fact({ label, value }) {
   );
 }
 
+/** Official team crest, contained inside a fixed tile so rows stay aligned. */
+function TeamLogo({ short, name, className }) {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-md border bg-white p-1',
+        className
+      )}
+    >
+      {short && (
+        <img
+          src={logoUrl(short)}
+          alt={name ? `${name} logo` : ''}
+          className="h-full w-full object-contain"
+        />
+      )}
+    </span>
+  );
+}
+
 function FollowCard({ sub, notificationCount, onToggleField, onUnfollow, onEverything }) {
   const t = sub.team;
   const all = sub.fields.length === 0;
@@ -488,13 +517,11 @@ function FollowCard({ sub, notificationCount, onToggleField, onUnfollow, onEvery
   return (
     <Card className="gap-4">
       <CardHeader>
-        <div className="flex items-center gap-3">
-          <Avatar className="size-10">
-            <AvatarFallback className="bg-secondary font-semibold">{t.short}</AvatarFallback>
-          </Avatar>
+        <div className="flex min-w-0 items-center gap-3">
+          <TeamLogo short={t.short} name={t.name} className="h-10 w-14" />
           <div className="min-w-0">
             <CardTitle className="truncate text-base">{t.name}</CardTitle>
-            <CardDescription>
+            <CardDescription className="truncate">
               {all ? 'All updates' : `${sub.fields.length} fields`} · {notificationCount}{' '}
               notification{notificationCount === 1 ? '' : 's'}
             </CardDescription>
@@ -583,7 +610,7 @@ function TitlesChart({ teams, followedIds }) {
         >
           <BarChart data={data} margin={{ top: 8 }}>
             <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis dataKey="short" tickLine={false} axisLine={false} tickMargin={8} />
+            <XAxis dataKey="short" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
             <YAxis hide />
             <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
             <Bar dataKey="titles" radius={6}>
@@ -668,11 +695,7 @@ function Discover({ teams, followedIds, onFollow }) {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rest.map((t) => (
         <Card key={t._id} className="flex-row items-center gap-3 p-4">
-          <Avatar className="size-9">
-            <AvatarFallback className="bg-secondary text-xs font-semibold">
-              {t.short}
-            </AvatarFallback>
-          </Avatar>
+          <TeamLogo short={t.short} name={t.name} className="h-9 w-12" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{t.name}</div>
             <div className="truncate text-xs text-muted-foreground">
@@ -698,11 +721,7 @@ function Notifications({ items, unreadCount, onMarkAll }) {
       <ul className="divide-y">
         {shown.map((n) => (
           <li key={n._id} className={cn('flex gap-3 px-4 py-3', !n.read && 'bg-accent/40')}>
-            <Avatar className="size-8">
-              <AvatarFallback className="bg-secondary text-[10px] font-semibold">
-                {n.teamShort || '—'}
-              </AvatarFallback>
-            </Avatar>
+            <TeamLogo short={n.teamShort} className="h-8 w-10" />
 
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-start justify-between gap-2">

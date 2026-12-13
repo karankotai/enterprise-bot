@@ -143,6 +143,8 @@ async function tick(matchId) {
   if (status === 'completed') {
     console.log(`[sim] match ${matchId} complete: ${result}`);
     stopSimulation(matchId);
+    // Matches run one after another: the next in the rotation starts here.
+    startNextMatch().catch((err) => console.error('[sim] failed to start next match', err));
   }
 }
 
@@ -166,24 +168,75 @@ export function stopSimulation(matchId) {
   }
 }
 
+/** How many matchups the rotation cycles through, one at a time. */
+const SCHEDULE_SIZE = 3;
+
+/** Ball pacing, remembered so every match in the rotation keeps the same tempo. */
+let simIntervalMs = 2000;
+
+/** Order-independent key for a matchup, so a pairing is recognisable either way round. */
+function pairKey(a, b) {
+  return [String(a), String(b)].sort().join(':');
+}
+
+/** Deterministic schedule: teams sorted by name, paired two at a time. */
+function buildSchedule(teams) {
+  const pairs = [];
+  for (let i = 0; i + 1 < teams.length && pairs.length < SCHEDULE_SIZE; i += 2) {
+    pairs.push({
+      teamAId: teams[i]._id,
+      teamBId: teams[i + 1]._id,
+      key: pairKey(teams[i]._id, teams[i + 1]._id),
+    });
+  }
+  return pairs;
+}
+
 /**
- * Boot helper: resume any in-progress match, or seed a brand-new demo match so
- * the dashboard always has a live scorecard to show once the DB is seeded.
+ * Starts the first matchup in the rotation that hasn't been played yet, then
+ * loops back to the top so the dashboard always has exactly one live match.
+ */
+async function startNextMatch() {
+  const [teams, played] = await Promise.all([
+    Team.find().sort({ name: 1 }).lean(),
+    Match.find({}, { battingTeam: 1, bowlingTeam: 1 }).lean(),
+  ]);
+
+  const schedule = buildSchedule(teams);
+  if (schedule.length === 0) return;
+
+  const seen = new Set(
+    played.map((m) => pairKey(m.battingTeam?.teamId, m.bowlingTeam?.teamId))
+  );
+  const next = schedule.find((p) => !seen.has(p.key)) || schedule[0];
+
+  const match = await createLiveMatch({ teamAId: next.teamAId, teamBId: next.teamBId });
+  startSimulation(match._id, { intervalMs: simIntervalMs });
+  console.log(`[sim] match ${match._id} started (${match.battingTeam.short} v ${match.bowlingTeam.short})`);
+}
+
+/**
+ * Boot helper: resume the live match if there is one, otherwise kick off the
+ * rotation. Matches are simulated strictly one after another.
  */
 export async function bootstrapMatches({ intervalMs } = {}) {
-  const live = await Match.find({ status: 'live' });
-  if (live.length > 0) {
-    for (const m of live) startSimulation(m._id, { intervalMs });
-    console.log(`[sim] resumed ${live.length} live match(es)`);
+  if (intervalMs) simIntervalMs = intervalMs;
+
+  // Only one match may be live at a time — retire any extras left over.
+  const live = await Match.find({ status: 'live' }).sort({ createdAt: -1 });
+  if (live.length > 1) {
+    await Match.updateMany(
+      { _id: { $in: live.slice(1).map((m) => m._id) } },
+      { $set: { status: 'completed' } }
+    );
+    console.log(`[sim] retired ${live.length - 1} extra live match(es)`);
+  }
+
+  if (live[0]) {
+    startSimulation(live[0]._id, { intervalMs: simIntervalMs });
+    console.log(`[sim] resumed live match ${live[0]._id}`);
     return;
   }
 
-  const teams = await Team.find().sort({ name: 1 }).limit(2);
-  if (teams.length < 2) return;
-  const match = await createLiveMatch({
-    teamAId: teams[0]._id,
-    teamBId: teams[1]._id,
-  });
-  startSimulation(match._id, { intervalMs });
-  console.log('[sim] seeded a demo live match');
+  await startNextMatch();
 }
